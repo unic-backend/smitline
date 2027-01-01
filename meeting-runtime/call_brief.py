@@ -558,5 +558,5 @@ def opening_line(brief):
 def disclosure_line(brief):
     """The AI disclosure, said in the opening turn, right after who the call is for and why."""
     if (brief.language or '').split('-')[0] == 'fr':
-        return "Je suis son assistant IA"
+        return "Je suis son assistant vocal automatisé"
     return f"I'm {brief.on_behalf_of}'s AI assistant"
