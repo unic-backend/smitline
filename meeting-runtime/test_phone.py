@@ -1285,10 +1285,12 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(parsed.language, 'fr-SN')
         self.assertIn('approved profile facts', parsed.objective)
         self.assertIn('do not confirm a quote', parsed.objective)
-        greeting = "Bonjour, vous êtes avec Example Business, au standard automatisé. Comment puis-je vous aider ?"
+        greeting = "Bonjour, vous êtes avec Example Business, Comment puis-je vous aider ?"
         self.assertIn(greeting, voice_instructions(parsed, inbound=True))
         self.assertIn(greeting, opening_cue(parsed, inbound=True))
-        self.assertTrue(discloses(greeting, 'Example Business'))
+        self.assertFalse(discloses(greeting, 'Example Business'))
+        self.assertTrue(discloses('Cet appel est automatisé. ' + greeting, 'Example Business'))
+        self.assertIn('Cet appel est automatisé.', opening_cue(parsed, inbound=True))
         self.assertIn('call is recorded', opening_cue(parsed, inbound=True, recording=True))
 
     def test_french_outbound_greeting(self):

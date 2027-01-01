@@ -312,10 +312,12 @@ def back_from_hold(brief, seconds):
             'can put you back on hold.')
 
 
+FRENCH_INBOUND_AUTOMATION_NOTICE = 'Cet appel est automatisé.'
+
+
 def french_inbound_greeting(who):
-    """One natural business greeting, with the assistant identity in the same turn."""
-    return (f"Bonjour, vous êtes avec {who}, au standard automatisé. "
-            "Comment puis-je vous aider ?")
+    """Exact French welcome; the automation notice is a separate sentence."""
+    return f"Bonjour, vous êtes avec {who}, Comment puis-je vous aider ?"
 
 
 def voice_instructions(brief, *, inbound=False, recording=False, contact=None, has_notes=False,
@@ -332,7 +334,8 @@ def voice_instructions(brief, *, inbound=False, recording=False, contact=None, h
              'the conversation.')
     if inbound and (brief.language or '').split('-')[0] == 'fr':
         opening = (f'You are answering a phone call as the AI assistant of {who}. '
-                   f'Start with a single natural French greeting: "{french_inbound_greeting(who)}" '
+                   f'Say this notice once: "{FRENCH_INBOUND_AUTOMATION_NOTICE}" Then say the exact welcome: '
+                   f'"{french_inbound_greeting(who)}" Do not paraphrase the welcome. '
                    'Ask who is calling and why as needed. Answer only '
                    'from approved facts and take a clear message with a callback number if needed. '
                    "Do not promise anything on the owner's behalf.")
@@ -354,8 +357,8 @@ def voice_instructions(brief, *, inbound=False, recording=False, contact=None, h
         opening = f"You are {who}'s AI assistant, making a phone call for them. {steps}"
     opening += ' ' + identity_rule(who)
     if (brief.language or '').split('-')[0] == 'fr' and not calling_owner:
-        opening += (' In French, use the single short identification shown in the greeting (standard automatisé or cet appel est automatisé) '
-                    'in the opening, not a separate announcement or repeated introduction. '
+        opening += (' In French, say the specified automation notice once in the opening. '
+                    'Keep the welcome wording unchanged, and do not add other introductions. '
                     'Once the person has heard it, do not repeat it unless asked about your identity '
                     'or a new person takes the call. If asked whether you are AI, answer truthfully.')
     if opts_out(brief, inbound=inbound):
@@ -552,7 +555,8 @@ def opening_cue(brief, *, inbound=False, name=None, recording=False, calling_own
     if inbound:
         recorded = ' Say that the call is recorded.' if recording else ''
         if (brief.language or '').split('-')[0] == 'fr':
-            return f'Greet the caller in French, naturally: "{french_inbound_greeting(who)}"{recorded}'
+            return (f'Say once: "{FRENCH_INBOUND_AUTOMATION_NOTICE}" Then greet the caller in French, '
+                    f'exactly: "{french_inbound_greeting(who)}"{recorded}')
         return f"Greet the caller: say they have reached {who}'s AI assistant.{recorded}"
     told = ['in a few words what about', 'that you are their AI assistant']
     if recording:

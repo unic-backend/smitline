@@ -1,7 +1,7 @@
 """French voice copy: a brief, honest identification without a separate repeated announcement."""
 import unittest
 from call_brief import CallBrief, disclosure_line
-from phone_prompts import (opening_cue, voice_instructions, discloses, ai_reminder,
+from phone_prompts import (french_inbound_greeting, opening_cue, voice_instructions, discloses, ai_reminder,
                            disclosure_reminder, voicemail_disclosure, goodbye_cue)
 
 class FrenchPhoneWordingTests(unittest.TestCase):
@@ -10,12 +10,16 @@ class FrenchPhoneWordingTests(unittest.TestCase):
                                objective='Confirmer une visite', language='fr-SN')
 
     def test_inbound_opening(self):
-        greeting = 'Bonjour, vous êtes avec UniC Plaquiste, au standard automatisé. Comment puis-je vous aider ?'
+        greeting = 'Bonjour, vous êtes avec UniC Plaquiste, Comment puis-je vous aider ?'
+        self.assertEqual(french_inbound_greeting('UniC Plaquiste'), greeting)
         for text in (opening_cue(self.brief, inbound=True), voice_instructions(self.brief, inbound=True)):
             self.assertIn(greeting, text)
             self.assertNotIn('assistant vocal', text)
             self.assertNotIn('assistant IA', text)
-        self.assertTrue(discloses(greeting, 'UniC Plaquiste'))
+            self.assertIn('Cet appel est automatisé.', text)
+            self.assertLess(text.index('Cet appel est automatisé.'), text.index(greeting))
+        self.assertFalse(discloses(greeting, 'UniC Plaquiste'))
+        self.assertTrue(discloses('Cet appel est automatisé. ' + greeting, 'UniC Plaquiste'))
 
     def test_outbound_identification(self):
         self.assertEqual(disclosure_line(self.brief), 'Cet appel est automatisé')
