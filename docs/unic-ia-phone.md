@@ -25,6 +25,12 @@ Le mode professionnel n'autorise aucun devis ferme ni prise de rendez-vous défi
 
 Pour une demande d'appel à un client ou fournisseur, préciser `language: fr` dans le brief (ou `fr-SN`) et définir l'objectif. Le modèle adapte le motif réel de l'appel à l'interlocuteur. Exemple : « Bonjour, comment allez-vous ? J'espère que vous allez bien. Je vous appelle de la part de UniC Plaquiste au sujet de votre projet. Je suis son assistant IA. » Il conserve le vouvoiement professionnel, sauf si le contexte appelle une autre forme de politesse. Une annonce d'enregistrement reste nécessaire lorsque l'enregistrement est activé.
 
+## Contrôle des appels depuis la console
+
+La page locale `/calls` contient un formulaire pour démarrer un appel sortant français, avec un numéro international, un objectif, une durée maximale et une confirmation que le destinataire attend l'appel ou y a consenti. Les règles de téléphonie du daemon continuent de s'appliquer. Pendant une conversation, le formulaire de consigne transmet une instruction ou une note de contexte et indique si elle est arrivée à la voix. Le bouton de transfert existant permet de faire sonner le téléphone du propriétaire, puis de parler directement.
+
+La console demeure accessible uniquement en boucle locale. Ne pas publier ce port sur Internet : une interface distante authentifiée, avec contrôle d'accès et HTTPS, est encore nécessaire pour un accès depuis Android hors du serveur.
+
 ## Avant une mise en service
 
 - Vérifier les comptes OpenAI et Twilio/SignalWire ainsi que la possibilité de recevoir des appels au Sénégal ou via renvoi d'appel.

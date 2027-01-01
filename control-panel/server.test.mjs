@@ -727,6 +727,43 @@ test('calls view reads calls openly and protects end and transfer', async () => 
   }
 });
 
+test('phone controls protect dialing and live guidance, pass validated fields only', async () => {
+  const actions = [];
+  const callId = 'call-0123456789abcdef';
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'smitline-phone-controls-'));
+  const server = createServer({ root, daemon: {
+    async createCall(brief) { actions.push(['create', brief]); return { id: callId, status: 'queued' }; },
+    async instructCall(id, body) { actions.push(['instruct', id, body]); return { delivered: true }; },
+  } });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const bootstrap = await (await fetch(`${base}/api/bootstrap`)).json();
+    const headers = { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:8095', 'X-Smitline-Token': bootstrap.token };
+    const post = (route, body, h = headers) => fetch(base + route, { method: 'POST', headers: h, body: JSON.stringify(body) });
+    const payload = { to: '+221770000000', objective: 'Confirmer le chantier', confirmed: true };
+    assert.equal((await post('/api/calls', payload, { 'Content-Type': 'application/json' })).status, 403);
+    assert.equal((await post('/api/calls', { ...payload, confirmed: false })).status, 422);
+    assert.equal((await post('/api/calls', { ...payload, channel: 'meeting' })).status, 422);
+    assert.equal(actions.length, 0);
+    assert.equal((await post('/api/calls', payload)).status, 200);
+    assert.deepEqual(actions[0], ['create', { channel: 'phone', to: '+221770000000', objective: 'Confirmer le chantier', maxMinutes: 5, language: 'fr', record: false }]);
+    const route = `/api/calls/${callId}/instructions`;
+    assert.equal((await post(route, { text: 'Test' }, { ...headers, Origin: 'https://evil.example' })).status, 403);
+    assert.equal((await post(route, { text: '' })).status, 422);
+    assert.equal(actions.length, 1);
+    const delivered = await post(route, { text: 'Demander les dimensions', silent: true });
+    assert.equal(delivered.status, 200);
+    assert.deepEqual(await delivered.json(), { delivered: true });
+    assert.deepEqual(actions[1], ['instruct', callId, { text: 'Demander les dimensions', silent: true }]);
+  } finally {
+    server.close();
+    await once(server, 'close');
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('console only answers loopback host names', async () => {
   const { loopbackHost } = await import('./server.mjs');
   for (const host of ['127.0.0.1:8095', 'localhost:8095', '[::1]:8095', 'LOCALHOST']) {
