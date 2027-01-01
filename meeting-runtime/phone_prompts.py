@@ -312,6 +312,11 @@ def back_from_hold(brief, seconds):
             'can put you back on hold.')
 
 
+def french_inbound_greeting(who):
+    """One natural business greeting, with the assistant identity in the same turn."""
+    return f"Bonjour, vous êtes bien avec {who}. Je suis l'assistant IA, comment puis-je vous aider ?"
+
+
 def voice_instructions(brief, *, inbound=False, recording=False, contact=None, has_notes=False,
                        boundaries=(), calling_owner=False, hold=False,
                        menus_handled=False):
@@ -326,8 +331,8 @@ def voice_instructions(brief, *, inbound=False, recording=False, contact=None, h
              'the conversation.')
     if inbound and (brief.language or '').split('-')[0] == 'fr':
         opening = (f'You are answering a phone call as the AI assistant of {who}. '
-                   f'Start with a single natural French greeting: "Bonjour, assistant IA de {who}, '
-                   'comment puis-je vous aider ?" Ask who is calling and why as needed. Answer only '
+                   f'Start with a single natural French greeting: "{french_inbound_greeting(who)}" '
+                   'Ask who is calling and why as needed. Answer only '
                    'from approved facts and take a clear message with a callback number if needed. '
                    "Do not promise anything on the owner's behalf.")
     elif inbound:
@@ -541,8 +546,7 @@ def opening_cue(brief, *, inbound=False, name=None, recording=False, calling_own
     if inbound:
         recorded = ' Say that the call is recorded.' if recording else ''
         if (brief.language or '').split('-')[0] == 'fr':
-            return (f'Greet the caller in French, naturally: "Bonjour, assistant IA de {who}, '
-                    f'comment puis-je vous aider ?"{recorded}')
+            return f'Greet the caller in French, naturally: "{french_inbound_greeting(who)}"{recorded}'
         return f"Greet the caller: say they have reached {who}'s AI assistant.{recorded}"
     told = ['in a few words what about', 'that you are their AI assistant']
     if recording:

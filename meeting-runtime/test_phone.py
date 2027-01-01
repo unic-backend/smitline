@@ -1283,9 +1283,22 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(parsed.language, 'fr-SN')
         self.assertIn('approved profile facts', parsed.objective)
         self.assertIn('do not confirm a quote', parsed.objective)
-        self.assertIn('assistant IA de Example Business', voice_instructions(parsed, inbound=True))
-        self.assertIn('assistant IA de Example Business', opening_cue(parsed, inbound=True))
+        greeting = "Bonjour, vous êtes bien avec Example Business. Je suis l'assistant IA, comment puis-je vous aider ?"
+        self.assertIn(greeting, voice_instructions(parsed, inbound=True))
+        self.assertIn(greeting, opening_cue(parsed, inbound=True))
+        self.assertTrue(discloses(greeting, 'Example Business'))
         self.assertIn('call is recorded', opening_cue(parsed, inbound=True, recording=True))
+
+    def test_french_outbound_greeting(self):
+        parsed = CallBrief.from_dict(brief(onBehalfOf='Example Business', language='fr-SN'))
+        for instructions in (voice_instructions(parsed), opening_cue(parsed)):
+            self.assertIn("Bonjour, comment allez-vous ? J'espère que vous allez bien.", instructions)
+            self.assertIn('Je vous appelle de la part de Example Business', instructions)
+            self.assertIn('Je suis son assistant IA', instructions)
+        self.assertTrue(discloses("Bonjour, comment allez-vous ? Je vous appelle de la part de "
+                                  "Example Business au sujet de votre projet. Je suis son assistant IA.",
+                                  'Example Business'))
+        self.assertIn('that the call is recorded', opening_cue(parsed, recording=True))
 
     def test_inbound_invalid_language_keeps_legacy_default(self):
         parsed = inbound_brief({'SMITLINE_INBOUND_LANGUAGE': 'invalid locale!'}, '+14155550100')
