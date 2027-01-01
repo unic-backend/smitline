@@ -14,6 +14,7 @@ import { isManaged } from '../../sdk-typescript/src/index.mjs';
 export const SECRET_KEYS = Object.freeze([
   'OPENAI_API_KEY', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'SIGNALWIRE_API_TOKEN', 'SIGNALWIRE_SIGNING_KEY',
   'SMITLINE_CONNECTOR_PASSPHRASE', 'SMITLINE_SIP_PASSWORD', 'OPENAI_WEBHOOK_SECRET',
+  'SMITLINE_MOBILE_TOKEN',
 ]);
 export const SETTING_KEYS = Object.freeze([
   'SMITLINE_OWNER_NAME', 'SMITLINE_OWNER_PHONE', 'SMITLINE_VOICE', 'SMITLINE_MEETING_VOICE', 'SMITLINE_CALLER_ID',
@@ -27,6 +28,8 @@ export const SETTING_KEYS = Object.freeze([
   'SMITLINE_CALLING_HOURS', 'SMITLINE_MAX_CALLS_PER_NUMBER', 'SMITLINE_MAX_CALLS_PER_HOUR',
   'SMITLINE_ALLOW_PREMIUM_NUMBERS', 'SMITLINE_MEETING_CAMERA_STYLE', 'SMITLINE_MEETING_CAMERA_PACK',
   'SMITLINE_LISTEN', 'SMITLINE_VOICE_MODEL', 'SMITLINE_BLOCKED_STATES', 'SMITLINE_CALL_GUARD',
+  'SMITLINE_INBOUND_LANGUAGE', 'SMITLINE_INBOUND_BUSINESS', 'SMITLINE_PHONE_TRANSPORT',
+  'SMITLINE_GATEWAY_HOST', 'SMITLINE_MOBILE_ORIGIN',
 ]);
 export const PHONE_AUDIO_MODES = Object.freeze(['relay', 'sip', 'sip-webhook']);
 /** GPT-Live models, the default first (meeting-runtime/voice_core.py LIVE_MODELS). */
@@ -38,6 +41,9 @@ export const GPT_LIVE_VOICES = Object.freeze([
   'harema', 'shida', 'noeul',
 ]);
 const E164 = /^\+[1-9][0-9]{7,14}$/;
+// The same forms the daemon accepts (meeting-runtime/call_brief.py LANGUAGE, mobile_gateway.py TOKEN).
+const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
+const MOBILE_TOKEN = /^[A-Za-z0-9_-]{43,128}$/;
 const VOICE_NAME = /^[a-z][a-z0-9_-]{1,31}$/;
 const MCP_NAME = 'smitline';
 // Skills a local agent can use without opening this repository.
@@ -148,6 +154,21 @@ export function connectorOrigin(value, { allowLoopback = false } = {}) {
   return url.origin;
 }
 
+/** The mobile page's address, as a browser sends it in Origin (meeting-runtime/mobile_gateway.py config). */
+function mobileOrigin(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    url = null;
+  }
+  if (!url || url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username
+    || url.password || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    throw new Error('SMITLINE_MOBILE_ORIGIN must be only a public https origin, such as https://calls.example.com, with no path');
+  }
+  return url.origin;
+}
+
 export function validateSetting(key, value, { env = process.env } = {}) {
   if (!SETTING_KEYS.includes(key)) {
     if (SECRET_KEYS.includes(key)) throw new Error(`${key} is a secret: enter it on the page from "smitline setup secrets"`);
@@ -215,7 +236,7 @@ export function validateSetting(key, value, { env = process.env } = {}) {
   }
   if (['SMITLINE_ACCEPT_INBOUND', 'SMITLINE_RECORD_CALLS', 'SMITLINE_STREAM_REALTIME', 'SMITLINE_AUDIO_TRACE',
     'SMITLINE_MEETING_INTRO', 'SMITLINE_PHONE_WEB_SEARCH', 'SMITLINE_MEETING_WEB_SEARCH',
-    'SMITLINE_ALLOW_PREMIUM_NUMBERS', 'SMITLINE_LISTEN'].includes(key)
+    'SMITLINE_ALLOW_PREMIUM_NUMBERS', 'SMITLINE_LISTEN', 'SMITLINE_INBOUND_BUSINESS'].includes(key)
     && !['0', '1'].includes(text)) {
     throw new Error(`${key} must be 0 or 1`);
   }
@@ -227,6 +248,16 @@ export function validateSetting(key, value, { env = process.env } = {}) {
     throw new Error(`${key} must be an https URL`);
   }
   if (key === 'SMITLINE_CONNECTOR_URL') return connectorOrigin(text);
+  if (key === 'SMITLINE_MOBILE_ORIGIN') return mobileOrigin(text);
+  if (key === 'SMITLINE_INBOUND_LANGUAGE' && !LANGUAGE_TAG.test(text)) {
+    throw new Error('SMITLINE_INBOUND_LANGUAGE must be a language tag such as fr or fr-SN');
+  }
+  if (key === 'SMITLINE_PHONE_TRANSPORT' && !['cloud', 'android-sim'].includes(text)) {
+    throw new Error('SMITLINE_PHONE_TRANSPORT must be cloud or android-sim');
+  }
+  if (key === 'SMITLINE_GATEWAY_HOST' && !['127.0.0.1', '0.0.0.0'].includes(text)) {
+    throw new Error('SMITLINE_GATEWAY_HOST must be 127.0.0.1 or 0.0.0.0');
+  }
   if (key === 'SMITLINE_OWNER_NAME' && (!text || text.length > 120)) {
     throw new Error('SMITLINE_OWNER_NAME must be 1 to 120 characters');
   }
@@ -677,6 +708,7 @@ export const FIELDS = [
   { key: 'OPENAI_WEBHOOK_SECRET', label: 'OpenAI webhook signing secret', group: 'Direct phone audio (advanced)', secret: true, revoke: REVOKE.webhook, hint: 'Shown once when you create the webhook in Settings > Project > Webhooks. It starts with whsec_.' },
   { key: 'SMITLINE_CONNECTOR_URL', label: 'Connector address', group: 'Remote connector (server mode)', hint: 'This server’s public address, starting with https:// and nothing after the name, such as smitline.example.com. See docs/agents.md.' },
   { key: 'SMITLINE_CONNECTOR_PASSPHRASE', label: 'Owner passphrase', group: 'Remote connector (server mode)', secret: true, spaces: true, minLength: CONNECTOR_PASSPHRASE_MIN, hint: 'At least 12 characters; a few random words work well. You type it each time you approve an app that connects.' },
+  { key: 'SMITLINE_MOBILE_TOKEN', label: 'Mobile access key', group: 'Mobile page (server mode)', secret: true, pattern: MOBILE_TOKEN, patternHint: 'must be 43 to 128 letters, digits, - or _', hint: 'Opens the /mobile/ page from your phone. Generate one with: python3 -c "import secrets; print(secrets.token_urlsafe(32))". Also set SMITLINE_MOBILE_ORIGIN.' },
 ];
 
 export function escapeHtml(value) {
@@ -918,6 +950,10 @@ export function sanitizeSubmission(form) {
     }
     if (field.minLength && value.length < field.minLength) {
       errors.push(`${field.label} must be at least ${field.minLength} characters`);
+      continue;
+    }
+    if (field.pattern && !field.pattern.test(value)) {
+      errors.push(`${field.label} ${field.patternHint}`);
       continue;
     }
     try {
