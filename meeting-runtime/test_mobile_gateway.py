@@ -106,6 +106,20 @@ class MobileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post(route+'/end', json={'confirmed':True}, headers=AUTH)).status, 200)
         self.assertEqual([a[0] for a in self.service.actions], ['create','transfer','instruction','end'])
 
+    async def test_android_sim_blocks_cloud_even_with_credentials(self):
+        self.env.update(SMITLINE_PHONE_TRANSPORT='android-sim', SMITLINE_ACCEPT_INBOUND='1')
+        r = await self.client.get('/mobile/api/status', headers=AUTH)
+        data = await r.json()
+        self.assertEqual(data['transport'], 'android-sim')
+        self.assertFalse(data['simAudioAvailable'])
+        self.assertFalse(data['inboundEnabled'])
+        r = await self.client.get('/mobile/sim-dial.mjs')
+        self.assertEqual(r.status, 200)
+        self.assertIn('senegalDialUri', await r.text())
+        r = await self.client.post('/mobile/api/calls', json={'to': '+221770000000', 'objective': 'Test', 'confirmed': True}, headers=AUTH)
+        self.assertEqual(r.status, 409)
+        self.assertEqual(self.service.actions, [])
+
     async def test_profile_preview_and_confirm(self):
         r = await self.client.get('/mobile/api/profile', headers=AUTH)
         data = await r.json()

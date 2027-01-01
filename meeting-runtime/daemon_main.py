@@ -159,7 +159,9 @@ def attach_phone_gateway(app, service):
             print(f'phone gateway could not listen on {gateway_host}:{service.gateway_port} '
                   f'({error.strerror}); phone calls are disabled', flush=True)
             return
-        if service.phone_line.environ().get('SMITLINE_ACCEPT_INBOUND') == '1':
+        from sim_transport import android_sim_only
+        phone_env = service.phone_line.environ()
+        if not android_sim_only(phone_env) and phone_env.get('SMITLINE_ACCEPT_INBOUND') == '1':
             service.inbound_task = asyncio.create_task(configure_inbound(service))
 
     async def stop_gateway(_app):

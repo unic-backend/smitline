@@ -29,6 +29,7 @@ from call_requests import (
     MAX_REQUEST_TEXT, MAX_REQUESTS, MAX_STATUSES, OPEN_STATES, REQUEST_ID, chat_message, clean,
     clean_block, done_note, late_note, reply_note, retell_note, status_note, told,
 )
+from sim_transport import android_sim_only, SIM_ONLY_MESSAGE
 from call_store import TERMINAL, CallNotFound, new_call_id
 from file_lock import file_lock
 import ops_log
@@ -503,6 +504,9 @@ class CallService:
         bots away."""
         owner = await self.owner_for(request)
         brief, _ = await self._brief(owner, payload)
+        if brief.channel == 'phone' and android_sim_only(self.environ):
+            return {'ok': False, 'brief': brief.to_dict(), 'problems': [SIM_ONLY_MESSAGE],
+                    'warnings': [], 'carried': 0}
         line = self.lines.get(brief.channel)
         under_way, repeat = self._under_way(owner, brief, payload)
         problems = []
@@ -672,6 +676,8 @@ class CallService:
     async def _create(self, payload, *, request=None):
         owner = await self.owner_for(request)
         brief, corrected = await self._brief(owner, payload)
+        if brief.channel == 'phone' and android_sim_only(self.environ):
+            raise CallError(409, 'android_sim_only', SIM_ONLY_MESSAGE)
         line = self.lines.get(brief.channel)
         if line is None:
             raise CallError(503, 'channel_unavailable',
@@ -879,6 +885,8 @@ class CallService:
 
     async def create_inbound(self, brief, owner, start):
         """Record a call someone else placed to us; `start(ctx)` runs it on the line."""
+        if android_sim_only(self.environ):
+            raise CallError(409, 'android_sim_only', SIM_ONLY_MESSAGE)
         return await self._launch(brief, owner, start, direction='inbound')
 
     async def _launch(self, brief, owner, start, *, direction, carried=(), corrected=(),

@@ -144,6 +144,9 @@ def create_gateway_app(line, service, *, current_url, owner=LOCAL_OWNER):
 
     async def number_owner(number):
         """Who an incoming call to `number` is for; None when nobody takes it."""
+        from sim_transport import android_sim_only
+        if android_sim_only(line.environ()):
+            return None
         lookup = getattr(service.hooks, 'owner_for_number', None)
         if lookup is not None:
             return await maybe_await(lookup(number))

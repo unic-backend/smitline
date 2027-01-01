@@ -31,9 +31,29 @@ La page locale `/calls` contient un formulaire pour démarrer un appel sortant f
 
 La console originale demeure accessible uniquement en boucle locale. L'interface mobile distincte \`/mobile/\` ne publie que les commandes téléphoniques sélectionnées, protégées par une clé propriétaire aléatoire, une origine HTTPS exacte et sans stockage navigateur de la clé. Le daemon et ses API restent en boucle locale. Par défaut, l'interface distante est désactivée. Derrière un proxy HTTPS de confiance, configurer \`SMITLINE_GATEWAY_HOST=0.0.0.0\`, \`SMITLINE_PUBLIC_URL\`, \`SMITLINE_MOBILE_ORIGIN\` (origine sans chemin) et générer \`SMITLINE_MOBILE_TOKEN\` avec \`python -c 'import secrets; print(secrets.token_urlsafe(32))'\`. Ne publier que le port de la passerelle (8766 par défaut), jamais 8765 ou 8095.
 
+## Carte SIM Orange Sénégal (sans deuxième numéro)
+
+Pour l'installation UniC qui doit conserver son numéro mobile actuel, sélectionner :
+
+```dotenv
+SMITLINE_PHONE_TRANSPORT=android-sim
+SMITLINE_ACCEPT_INBOUND=0
+```
+
+Ne pas acheter de numéro Twilio/SignalWire et ne pas configurer un renvoi d'appel. Ce mode désactive les nouveaux appels téléphoniques cloud. La page mobile ouvre le composeur Android avec un numéro sénégalais normalisé (9 chiffres, +221 ou 00221). Sur Samsung, choisir Orange comme SIM préférée des appels ou la sélectionner dans le composeur, puis confirmer manuellement. Le numéro de destination n'est pas envoyé au serveur dans ce mode. Le téléphone continue de recevoir ses appels normalement ; aucun accès automatique au son, décrochage par IA ou transfert de la SIM n'est fourni. Aucun test sur le téléphone réel n'a encore été réalisé.
+
+Android ne fournit pas aux applications ordinaires une interface d'accès bidirectionnel au flux audio des appels mobiles. Le rôle de téléphone par défaut ne donne pas ce privilège. Références : [Android InCallService](https://developer.android.com/reference/android/telecom/InCallService) et [partage de l'entrée audio](https://developer.android.com/media/platform/sharing-audio-input).
+
+Piste opérateur : [Orange Voice as a Service](https://developer.orange.com/apis/voice-as-a-service/) annonce la couverture locale notamment au Sénégal. Sa disponibilité ne confirme pas que le numéro d'une SIM existante puisse être associé à l'API, ni que l'API fournisse un flux audio temps réel bidirectionnel. Avant de développer un adaptateur, demander par [le formulaire Orange](https://developer.orange.com/interest-for-voice-api/) :
+- Association du MSISDN mobile actuel sans nouvel achat ni portage, conservation du service SIM et de l'identifiant sortant autorisé ;
+- Appels entrants et sortants, prise en charge en temps réel via SIP/RTP ou WebSocket audio bidirectionnel, reprise sur le téléphone ;
+- Documentation technique, accès de test, authentification, tarifs, autorisations et modalités contractuelles.
+
+Aucun adaptateur Orange fictif ni identifiant SIM n'est enregistré. L'intégration IA autonome reste bloquée tant que l'opérateur ne confirme pas ces capacités.
+
 ## Avant une mise en service
 
-- Vérifier les comptes OpenAI et Twilio/SignalWire ainsi que la possibilité de recevoir des appels au Sénégal ou via renvoi d'appel.
+- Pour une installation cloud uniquement, vérifier les comptes OpenAI et Twilio/SignalWire. Pour UniC avec SIM Orange existante, attendre la confirmation opérateur ci-dessus.
 - Tester la réception, la compréhension du français et le transfert vers le propriétaire sur un numéro de test.
 - Prévoir une interface mobile authentifiée avec arrêt de la réception et transfert au propriétaire.
 - Ne pas exposer publiquement le daemon ou les historiques ; limiter l'accès à son propriétaire.

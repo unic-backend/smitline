@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 
+from sim_transport import android_sim_only
 from unic_profile import fetch_public_profile, fingerprint, merge_public_profile
 
 OWNER = 'local'
@@ -66,10 +67,13 @@ def safe_status(env):
         provider = 'signalwire' if present('SIGNALWIRE_PROJECT_ID') and not present('TWILIO_ACCOUNT_SID') else 'twilio'
     fields = ('SIGNALWIRE_SPACE', 'SIGNALWIRE_PROJECT_ID', 'SIGNALWIRE_API_TOKEN', 'SIGNALWIRE_SIGNING_KEY') if provider == 'signalwire' else ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN')
     number = 'SIGNALWIRE_FROM_NUMBER' if provider == 'signalwire' else 'TWILIO_FROM_NUMBER'
-    return {'provider': provider, 'providerCredentialsPresent': all(present(k) for k in fields),
+    sim_only = android_sim_only(env)
+    return {'transport': 'android-sim' if sim_only else 'cloud',
+            'simAudioAvailable': False,
+            'provider': provider, 'providerCredentialsPresent': all(present(k) for k in fields),
             'outboundNumberPresent': bool(E164.fullmatch(str(env.get(number) or env.get('SMITLINE_CALLER_ID') or ''))),
             'inboundNumberPresent': bool(E164.fullmatch(str(env.get(number) or ''))),
-            'inboundEnabled': env.get('SMITLINE_ACCEPT_INBOUND') == '1',
+            'inboundEnabled': not sim_only and env.get('SMITLINE_ACCEPT_INBOUND') == '1',
             'ownerPhonePresent': bool(E164.fullmatch(str(env.get('SMITLINE_OWNER_PHONE') or ''))),
             'openaiKeyPresent': present('OPENAI_API_KEY')}
 
@@ -161,6 +165,8 @@ def register_mobile(app, service, environ, *, profile_fetch=fetch_public_profile
         return reply({'call': call_card(record), 'transcript': lines[-100:]})
 
     async def dial(request):
+        if android_sim_only(environ()):
+            return fail('Mode SIM : utilisez le téléphone Samsung. Les appels cloud sont désactivés.', 409)
         brief = phone_brief(await body(request))
         result = await service.create(brief)  # no request-provided owner or privileged header
         return reply({'call': call_card(result)}, 201)
@@ -215,6 +221,7 @@ def register_mobile(app, service, environ, *, profile_fetch=fetch_public_profile
 
     app.router.add_get('/mobile/', asset('index.html', 'text/html'))
     app.router.add_get('/mobile/app.js', asset('app.js', 'text/javascript'))
+    app.router.add_get('/mobile/sim-dial.mjs', asset('sim-dial.mjs', 'text/javascript'))
     app.router.add_get('/mobile/style.css', asset('style.css', 'text/css'))
     app.router.add_get('/mobile/api/status', protect(status))
     app.router.add_get('/mobile/api/calls', protect(listing))

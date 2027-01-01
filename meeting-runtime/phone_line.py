@@ -22,6 +22,7 @@ from call_costs import provider_price_from
 from meeting_lifecycle import (
     GOODBYE_QUIET_SECONDS, machine_prompt, only_closing, voicemail_prompt,
 )
+from sim_transport import android_sim_only, SIM_ONLY_MESSAGE
 from call_hooks import CallRefused
 from call_hooks import LineNotReady as NotReady
 import ops_log
@@ -2068,6 +2069,8 @@ class PhoneLine:
         self.sessions = {}
 
     def ready(self, hooks, owner, brief):
+        if android_sim_only(self.environ()):
+            raise CallRefused('android_sim_only', SIM_ONLY_MESSAGE)
         hooks.credentials(owner, 'openai')
         hooks.credentials(owner, 'twilio')
         mode = hooks.credentials(owner, 'sip')['mode']
@@ -2185,6 +2188,8 @@ class PhoneLine:
         return True
 
     async def start(self, ctx):
+        if android_sim_only(self.environ()):
+            return await ctx.refuse(CallRefused('android_sim_only', SIM_ONLY_MESSAGE))
         # The number was checked when the call was made; it is checked again here, right before
         # it is dialed, so a number put on the do-not-call list meanwhile is never rung.
         check = getattr(ctx, 'do_not_call_refusal', None)
