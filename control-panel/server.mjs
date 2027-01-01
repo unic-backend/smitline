@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ownerName, parseEnv, publicSettings, validateSettings } from './config.mjs';
 import { addContext, clearContext, publicContext, readContext } from './context-store.mjs';
 import { createDaemonClient } from './daemon-client.mjs';
+import { phoneBrief, liveInstruction } from './phone-controls.mjs';
 import {
   FIELDS, accountFields, readEnv, removeSetting, sanitizeSubmission, setupStatus, writeEnv,
 } from '../packages/cli/src/setup.mjs';
@@ -537,7 +538,7 @@ export function createServer(options = {}) {
       return response.end();
     }
     // Call reads follow the transcript routes above: same-origin GETs carry no Origin header.
-    const callMatch = pathname.match(/^\/api\/calls(?:\/(call-[0-9a-f]{16})(?:\/(end|transfer|events|recording))?)?$/);
+    const callMatch = pathname.match(/^\/api\/calls(?:\/(call-[0-9a-f]{16})(?:\/(end|transfer|events|recording|instructions))?)?$/);
     if (callMatch && request.method === 'GET') {
       const [, callId, action] = callMatch;
       try {
@@ -611,6 +612,23 @@ export function createServer(options = {}) {
           : await daemonClient.forgetContact(contactNumber));
       } catch (error) {
         return json(response, error.status || 503, { error: error.message, code: error.code });
+      }
+    }
+    if (request.method === 'POST' && pathname === '/api/calls') {
+      try {
+        const brief = phoneBrief(await readBody(request, 4096));
+        const result = await daemonClient.createCall(brief);
+        return json(response, 200, result);
+      } catch (error) {
+        return json(response, error.status || (error instanceof SyntaxError ? 400 : 503), { error: error.message, code: error.code });
+      }
+    }
+    if (callMatch && request.method === 'POST' && callMatch[2] === 'instructions') {
+      try {
+        const guidance = liveInstruction(await readBody(request, 4096));
+        return json(response, 200, await daemonClient.instructCall(callMatch[1], guidance));
+      } catch (error) {
+        return json(response, error.status || (error instanceof SyntaxError ? 400 : 503), { error: error.message, code: error.code });
       }
     }
     if (callMatch && request.method === 'POST' && ['end', 'transfer'].includes(callMatch[2])) {

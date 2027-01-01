@@ -71,6 +71,7 @@ const state = {
   confirmTimer: null,
   transferRequested: new Set(),
   endRequested: new Set(),
+  guidancePending: new Set(),
   timer: null,
   inFlight: false,
   // A finished meeting's transcript and handoff from its local archive (meetings only).
@@ -509,6 +510,8 @@ function resetDetail() {
   state.lastStatus = null;
   state.archive = null;
   $('action-note').textContent = '';
+  $('guidance-form')?.reset();
+  if ($('guidance-note')) $('guidance-note').textContent = '';
   $('jump-button').hidden = true;
 }
 
@@ -579,6 +582,10 @@ function renderActions(call) {
   if (!live && state.listening?.callId === call.id) stopListening();
   if (!live) { cancelConfirm(); return; }
   const canJoin = call.channel === 'phone' && call.status === 'in_progress';
+  if ($('guidance-form')) {
+    $('guidance-form').hidden = !canJoin;
+    $('guidance-submit').disabled = state.guidancePending.has(call.id);
+  }
   const join = $('join-button');
   join.hidden = !canJoin;
   $('join-help').hidden = !canJoin;
@@ -1133,6 +1140,55 @@ async function withToken() {
   if (!state.token) await (state.tokenReady || loadToken());
   if (!state.token) await loadToken();
 }
+
+// Manual calls are explicit, authenticated mutations. A failed request is never retried automatically.
+$('dial-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = $('dial-form');
+  const submit = $('dial-submit');
+  const status = $('dial-note');
+  if (!form.reportValidity() || submit.disabled) return;
+  submit.disabled = true;
+  status.textContent = 'Demande en cours…';
+  try {
+    await withToken();
+    const result = await api('/api/calls', { method: 'POST', body: JSON.stringify({
+      to: $('dial-number').value.trim(), objective: $('dial-objective').value.trim(),
+      maxMinutes: Number($('dial-duration').value), confirmed: $('dial-confirmed').checked,
+    }) });
+    form.reset();
+    status.textContent = 'Appel demandé. Suivez son état dans la liste.';
+    if (/^call-[0-9a-f]{16}$/.test(result.id || '')) openCall(result.id);
+    else await refresh();
+  } catch (error) {
+    status.textContent = `Appel non confirmé : ${error.message}. Vérifiez l’historique avant de réessayer.`;
+  } finally { submit.disabled = false; }
+});
+
+$('guidance-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = $('guidance-form');
+  const callId = state.selected;
+  if (!form.reportValidity() || !callId || state.call?.id !== callId ||
+      state.call?.channel !== 'phone' || state.call?.status !== 'in_progress' ||
+      state.guidancePending.has(callId)) return;
+  const guidance = { text: $('guidance-text').value.trim(), silent: $('guidance-silent').checked };
+  state.guidancePending.add(callId);
+  renderActions(state.call);
+  $('guidance-note').textContent = 'Envoi…';
+  try {
+    await withToken();
+    const result = await api(`/api/calls/${callId}/instructions`, { method: 'POST', body: JSON.stringify(guidance) });
+    if (state.selected !== callId) return;
+    if (result.delivered) form.reset();
+    $('guidance-note').textContent = result.delivered ? 'Consigne transmise.' : 'Consigne non reçue par la voix.';
+  } catch (error) {
+    if (state.selected === callId) $('guidance-note').textContent = `Échec : ${error.message}`;
+  } finally {
+    state.guidancePending.delete(callId);
+    if (state.call?.id === callId) renderActions(state.call);
+  }
+});
 
 $('join-button').addEventListener('click', async () => {
   const callId = state.selected;

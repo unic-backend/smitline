@@ -549,9 +549,14 @@ def opening_line(brief):
     disclosure follow in the same turn. It names nobody: the voice greets a person by first name
     and a business with a plain hello (phone_prompts.GREETING), as a business's name is not a
     person's (a call to a restaurant once opened with "Hi Biryani")."""
+    if (brief.language or '').split('-')[0] == 'fr':
+        return (f"Bonjour, comment allez-vous ? J'espère que vous allez bien. "
+                f"Je vous appelle de la part de {brief.on_behalf_of} au sujet de")
     return f"Hi, I'm calling on behalf of {brief.on_behalf_of} about"
 
 
 def disclosure_line(brief):
     """The AI disclosure, said in the opening turn, right after who the call is for and why."""
+    if (brief.language or '').split('-')[0] == 'fr':
+        return "Cet appel est automatisé"
     return f"I'm {brief.on_behalf_of}'s AI assistant"

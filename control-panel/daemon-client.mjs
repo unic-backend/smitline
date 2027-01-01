@@ -292,6 +292,9 @@ export function createDaemonClient(options = {}) {
       const cursor = /^\d+$/.test(String(after)) ? `&after=${after}` : '';
       return send('GET', `/v1/calls/${encodeURIComponent(callId)}/events?format=json${cursor}`, undefined, { startIfNeeded: false });
     },
+    instructCall(callId, guidance) {
+      return send('POST', `/v1/calls/${encodeURIComponent(callId)}/instructions`, guidance, { startIfNeeded: false });
+    },
     endCall(callId) {
       return send('POST', `/v1/calls/${encodeURIComponent(callId)}/end`, {}, { startIfNeeded: false });
     },

@@ -94,6 +94,30 @@ test('settings are validated and secrets are refused', () => {
   assert.throws(() => validateSetting('SMITLINE_EXTRA_VOICES', 'Aurora!'), /voice names/);
 });
 
+test('business reception, SIM and mobile page settings take only what the daemon accepts', () => {
+  for (const [key, value] of [['SMITLINE_INBOUND_LANGUAGE', 'fr'], ['SMITLINE_INBOUND_LANGUAGE', 'fr-SN'],
+    ['SMITLINE_INBOUND_BUSINESS', '1'], ['SMITLINE_PHONE_TRANSPORT', 'android-sim'], ['SMITLINE_PHONE_TRANSPORT', 'cloud'],
+    ['SMITLINE_GATEWAY_HOST', '0.0.0.0']]) assert.equal(validateSetting(key, value), value);
+  assert.equal(validateSetting('SMITLINE_MOBILE_ORIGIN', 'https://Calls.example.com/'), 'https://calls.example.com');
+  for (const [key, value] of [['SMITLINE_INBOUND_LANGUAGE', 'français'], ['SMITLINE_INBOUND_BUSINESS', 'oui'],
+    ['SMITLINE_PHONE_TRANSPORT', 'sim'], ['SMITLINE_GATEWAY_HOST', '192.168.1.2'],
+    ['SMITLINE_MOBILE_ORIGIN', 'http://calls.example.com'], ['SMITLINE_MOBILE_ORIGIN', 'https://calls.example.com/mobile/'],
+    ['SMITLINE_MOBILE_ORIGIN', 'https://localhost'], ['SMITLINE_MOBILE_ORIGIN', 'calls']]) {
+    assert.throws(() => validateSetting(key, value), new RegExp(`^Error: ${key} must be`), `${key}=${value}`);
+  }
+});
+
+test('the mobile access key is a secret, typed on the page and never shown', () => {
+  const token = 'aB3_-'.repeat(9);
+  assert.throws(() => validateSetting('SMITLINE_MOBILE_TOKEN', token), /secret/);
+  assert.deepEqual(sanitizeSubmission(new URLSearchParams({ SMITLINE_MOBILE_TOKEN: token })),
+    { updates: { SMITLINE_MOBILE_TOKEN: token }, errors: [] });
+  for (const bad of ['short', 'é'.repeat(50), 'a'.repeat(129)]) {
+    assert.match(sanitizeSubmission(new URLSearchParams({ SMITLINE_MOBILE_TOKEN: bad })).errors[0], /Mobile access key must be 43 to 128/);
+  }
+  assert.ok(!renderSecretsPage({ SMITLINE_MOBILE_TOKEN: token }, '/setup/x').includes(token));
+});
+
 test('connector settings take an https origin and a passphrase of at least 12 characters', () => {
   assert.equal(validateSetting('SMITLINE_CONNECTOR_URL', 'https://smitline.example.com/'), 'https://smitline.example.com');
   assert.throws(() => validateSetting('SMITLINE_CONNECTOR_URL', 'http://smitline.example.com'), /https/);

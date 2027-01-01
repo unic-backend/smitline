@@ -16,12 +16,13 @@ import logging
 import secrets
 import time
 
-from call_brief import CallBrief, default_voice, normalize_phone, validate_webhook_url
+from call_brief import CallBrief, LANGUAGE, default_voice, normalize_phone, validate_webhook_url
 from barge_in import SpeechDetector, frame_level_db
 from call_costs import provider_price_from
 from meeting_lifecycle import (
     GOODBYE_QUIET_SECONDS, machine_prompt, only_closing, voicemail_prompt,
 )
+from sim_transport import android_sim_only, SIM_ONLY_MESSAGE
 from call_hooks import CallRefused
 from call_hooks import LineNotReady as NotReady
 import ops_log
@@ -2068,6 +2069,8 @@ class PhoneLine:
         self.sessions = {}
 
     def ready(self, hooks, owner, brief):
+        if android_sim_only(self.environ()):
+            raise CallRefused('android_sim_only', SIM_ONLY_MESSAGE)
         hooks.credentials(owner, 'openai')
         hooks.credentials(owner, 'twilio')
         mode = hooks.credentials(owner, 'sip')['mode']
@@ -2185,6 +2188,8 @@ class PhoneLine:
         return True
 
     async def start(self, ctx):
+        if android_sim_only(self.environ()):
+            return await ctx.refuse(CallRefused('android_sim_only', SIM_ONLY_MESSAGE))
         # The number was checked when the call was made; it is checked again here, right before
         # it is dialed, so a number put on the do-not-call list meanwhile is never rung.
         check = getattr(ctx, 'do_not_call_refusal', None)
@@ -2602,6 +2607,19 @@ def inbound_brief(environ, caller):
         'onBehalfOf': environ.get('SMITLINE_OWNER_NAME') or 'the owner',
         'objective': 'Answer an incoming call and take a clear message with a callback number.',
     }
+    language = environ.get('SMITLINE_INBOUND_LANGUAGE', '').strip()
+    if language:
+        if LANGUAGE.fullmatch(language):
+            payload['language'] = language
+        else:
+            log.warning('Ignoring invalid SMITLINE_INBOUND_LANGUAGE')
+    if environ.get('SMITLINE_INBOUND_BUSINESS') == '1':
+        payload['objective'] = (
+            'Answer general questions about the business using only approved profile facts. '
+            'For project inquiries, collect the requested service, project location, approximate '
+            'scope, preferred timing, and a callback number when relevant. Take a clear message '
+            'for the owner; do not confirm a quote, price, availability, contract, or appointment.')
+        payload['tone'] = 'Friendly, concise, professional; ask one question at a time.'
     if context:
         payload['context'] = context
     if notify:

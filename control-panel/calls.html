@@ -35,6 +35,21 @@
 
       <div id="banner" class="banner" role="alert" hidden></div>
 
+      <section id="dial-card" class="card dial-card" aria-labelledby="dial-title">
+        <h2 id="dial-title">Nouvel appel</h2>
+        <form id="dial-form" class="phone-form">
+          <label for="dial-number">Numéro international</label>
+          <input id="dial-number" type="tel" inputmode="tel" autocomplete="off" placeholder="+221…" maxlength="16" required>
+          <label for="dial-objective">Que doit faire UniC IA ?</label>
+          <textarea id="dial-objective" rows="3" maxlength="1000" placeholder="Ex. Confirmer le rendez-vous de chantier" required></textarea>
+          <label for="dial-duration">Durée maximale</label>
+          <select id="dial-duration"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select>
+          <label class="phone-check"><input id="dial-confirmed" type="checkbox" required> Le destinataire attend cet appel ou y a consenti.</label>
+          <button id="dial-submit" class="button primary" type="submit">Lancer l’appel</button>
+          <p id="dial-note" class="action-note" role="status"></p>
+        </form>
+      </section>
+
       <section id="spend" class="spend" aria-labelledby="spend-title" hidden>
         <h2 id="spend-title" class="visually-hidden">What calls have cost</h2>
         <dl class="spend-figures">
@@ -116,6 +131,13 @@
               </div>
               <p id="join-help" class="help">Take over the call: rings your phone and hands you the call.</p>
               <p id="action-note" class="action-note" role="status"></p>
+              <form id="guidance-form" class="phone-form guidance-form" hidden>
+                <label for="guidance-text">Consigne pendant l’appel</label>
+                <textarea id="guidance-text" rows="2" maxlength="1000" required placeholder="Ex. Demande les dimensions de la pièce"></textarea>
+                <label class="phone-check"><input id="guidance-silent" type="checkbox"> Ajouter comme information de contexte</label>
+                <button id="guidance-submit" class="button" type="submit">Envoyer la consigne</button>
+                <p id="guidance-note" class="action-note" role="status"></p>
+              </form>
             </div>
 
             <div id="problem" class="callout bad" hidden>

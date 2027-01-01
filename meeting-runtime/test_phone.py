@@ -517,6 +517,8 @@ class PhoneLineTests(unittest.IsolatedAsyncioTestCase):
             ("I'm calling about Robin's AI project.", 'Robin', False),
             ('Robin thinks AI is the future.', 'Robin', False),
             ("Bonjour, je suis l'assistant IA de Robin.", 'Robin', True),
+            ("Bonjour, je suis l’assistant vocal automatisé de Robin.", 'Robin', True),
+            ("Bonjour, je suis l’assistant vocal de Robin.", 'Robin', False),
             ("Au fait, je suis l’assistante IA de Robin.", 'Robin', True),
             ("Ciao, sono l'assistente IA di Robin.", 'Robin', True),
             ("Ciao, sono un'IA e chiamo per Robin.", 'Robin', True),
@@ -1275,6 +1277,38 @@ class PromptTests(unittest.TestCase):
         parsed = inbound_brief({'SMITLINE_OWNER_NAME': 'Robin',
                                 'SMITLINE_NOTIFY_WEBHOOK': 'https://example.com/h'}, '+14155550100')
         self.assertEqual((parsed.on_behalf_of, parsed.webhook_url), ('Robin', 'https://example.com/h'))
+
+    def test_inbound_business_french(self):
+        parsed = inbound_brief({'SMITLINE_OWNER_NAME': 'Example Business',
+                                'SMITLINE_INBOUND_LANGUAGE': 'fr-SN',
+                                'SMITLINE_INBOUND_BUSINESS': '1'}, '+221770000000')
+        self.assertEqual(parsed.language, 'fr-SN')
+        self.assertIn('approved profile facts', parsed.objective)
+        self.assertIn('do not confirm a quote', parsed.objective)
+        greeting = "Bonjour, vous êtes avec Example Business, Comment puis-je vous aider ?"
+        self.assertIn(greeting, voice_instructions(parsed, inbound=True))
+        self.assertIn(greeting, opening_cue(parsed, inbound=True))
+        self.assertFalse(discloses(greeting, 'Example Business'))
+        self.assertTrue(discloses('Cet appel est automatisé. ' + greeting, 'Example Business'))
+        self.assertIn('Cet appel est automatisé.', opening_cue(parsed, inbound=True))
+        self.assertIn('call is recorded', opening_cue(parsed, inbound=True, recording=True))
+
+    def test_french_outbound_greeting(self):
+        parsed = CallBrief.from_dict(brief(onBehalfOf='Example Business', language='fr-SN'))
+        for instructions in (voice_instructions(parsed), opening_cue(parsed)):
+            self.assertIn("Bonjour, comment allez-vous ? J'espère que vous allez bien.", instructions)
+            self.assertIn('Je vous appelle de la part de Example Business', instructions)
+            self.assertIn('Cet appel est automatisé', instructions)
+        self.assertTrue(discloses("Bonjour, comment allez-vous ? Je vous appelle de la part de "
+                                  "Example Business au sujet de votre projet. Cet appel est automatisé.",
+                                  'Example Business'))
+        self.assertIn('that the call is recorded', opening_cue(parsed, recording=True))
+
+    def test_inbound_invalid_language_keeps_legacy_default(self):
+        parsed = inbound_brief({'SMITLINE_INBOUND_LANGUAGE': 'invalid locale!'}, '+14155550100')
+        self.assertIsNone(parsed.language)
+        self.assertEqual(parsed.objective,
+                         'Answer an incoming call and take a clear message with a callback number.')
 
     def test_the_voice_is_the_owners_assistant_never_an_app(self):
         # ChatGPT's brief of 2026-11-02, with onBehalfOf put right: the goal still says otherwise.

@@ -312,6 +312,14 @@ def back_from_hold(brief, seconds):
             'can put you back on hold.')
 
 
+FRENCH_INBOUND_AUTOMATION_NOTICE = 'Cet appel est automatisé.'
+
+
+def french_inbound_greeting(who):
+    """Exact French welcome; the automation notice is a separate sentence."""
+    return f"Bonjour, vous êtes avec {who}, Comment puis-je vous aider ?"
+
+
 def voice_instructions(brief, *, inbound=False, recording=False, contact=None, has_notes=False,
                        boundaries=(), calling_owner=False, hold=False,
                        menus_handled=False):
@@ -324,7 +332,14 @@ def voice_instructions(brief, *, inbound=False, recording=False, contact=None, h
              f'{disclosure_line(brief)}." with the reason in place of the dots. Keep it relaxed '
              f'rather than formal. {opening_question(brief)}Then stop, let them answer, and carry on '
              'the conversation.')
-    if inbound:
+    if inbound and (brief.language or '').split('-')[0] == 'fr':
+        opening = (f'You are answering a phone call as the AI assistant of {who}. '
+                   f'Say this notice once: "{FRENCH_INBOUND_AUTOMATION_NOTICE}" Then say the exact welcome: '
+                   f'"{french_inbound_greeting(who)}" Do not paraphrase the welcome. '
+                   'Ask who is calling and why as needed. Answer only '
+                   'from approved facts and take a clear message with a callback number if needed. '
+                   "Do not promise anything on the owner's behalf.")
+    elif inbound:
         opening = (f'You are answering a phone call as the AI assistant of {who}. '
                    f'Start by saying: "Hi, you have reached {who}\'s AI assistant." '
                    'Ask who is calling and why, and take a clear message with a callback number '
@@ -341,6 +356,11 @@ def voice_instructions(brief, *, inbound=False, recording=False, contact=None, h
     else:
         opening = f"You are {who}'s AI assistant, making a phone call for them. {steps}"
     opening += ' ' + identity_rule(who)
+    if (brief.language or '').split('-')[0] == 'fr' and not calling_owner:
+        opening += (' In French, say the specified automation notice once in the opening. '
+                    'Keep the welcome wording unchanged, and do not add other introductions. '
+                    'Once the person has heard it, do not repeat it unless asked about your identity '
+                    'or a new person takes the call. If asked whether you are AI, answer truthfully.')
     if opts_out(brief, inbound=inbound):
         opening += ' ' + do_not_call_rule()
     if recording:
@@ -534,6 +554,9 @@ def opening_cue(brief, *, inbound=False, name=None, recording=False, calling_own
                 f'not introduce yourself.{recorded}')
     if inbound:
         recorded = ' Say that the call is recorded.' if recording else ''
+        if (brief.language or '').split('-')[0] == 'fr':
+            return (f'Say once: "{FRENCH_INBOUND_AUTOMATION_NOTICE}" Then greet the caller in French, '
+                    f'exactly: "{french_inbound_greeting(who)}"{recorded}')
         return f"Greet the caller: say they have reached {who}'s AI assistant.{recorded}"
     told = ['in a few words what about', 'that you are their AI assistant']
     if recording:
@@ -567,6 +590,9 @@ HANGUP_YIELDED = ('The other person spoke after you said goodbye. Listen and ans
 def ai_reminder(brief):
     """Sent when a person cut in before the agent had said that it is an AI."""
     who = brief.on_behalf_of
+    if (brief.language or '').split('-')[0] == 'fr':
+        return (f'If the caller interrupted the identification, say once in French: '
+                f'« Cet appel de {who} est automatisé. » Then answer their question.')
     return (f"They have not heard yet that you are {who}'s AI assistant. Say so in passing at the start "
             f'of what you say next, for example: "I\'m {who}\'s AI assistant." Then answer them. Do not '
             'mention this note.')
@@ -575,6 +601,9 @@ def ai_reminder(brief):
 def disclosure_reminder(brief):
     """Sent when the call is ending and the agent has not said it is an AI."""
     who = brief.on_behalf_of
+    if (brief.language or '').split('-')[0] == 'fr':
+        return (f'If the identification has not been heard, say once: '
+                f'« Cet appel de {who} est automatisé. » Then say goodbye.')
     return (f"Before the call ends: you have not yet told them that you are {who}'s AI assistant. "
             'Say it now in one short, natural sentence, for example: '
             f'"Oh, and just so you know, I\'m {who}\'s AI assistant." Then say goodbye.')
@@ -635,6 +664,8 @@ def owner_left_note(brief):
 def voicemail_disclosure(brief):
     """Sent at a voicemail whose message has not said it is an AI, before the call hangs up."""
     who = brief.on_behalf_of
+    if (brief.language or '').split('-')[0] == 'fr':
+        return f'Identify yourself once: « Cet appel de {who} est automatisé. »'
     return (f"Your voicemail message has not said that you are {who}'s AI assistant. Say only "
             f'that now, in one short sentence, for example: "This is {who}\'s AI assistant."')
 
@@ -643,6 +674,8 @@ def goodbye_cue(brief, text, *, disclosed):
     """A wrap-up prompt that asks for the AI disclosure first when it has not been said."""
     if disclosed:
         return text
+    if (brief.language or '').split('-')[0] == 'fr':
+        return f'{text} Identify yourself once before the goodbye: « Cet appel de {brief.on_behalf_of} est automatisé. »'
     return f"{text} Before you say goodbye, tell them that you are {brief.on_behalf_of}'s AI assistant."
 
 
@@ -650,7 +683,8 @@ def goodbye_cue(brief, text, *, disclosed):
 # net that triggers a spoken reminder, not a guarantee of exact wording.
 AI_MARKERS = ('ai', 'a.i', 'artificial', 'automated', 'ia', 'i.a', 'ki', 'k.i', 'ии', 'एआई')
 AI_PHRASES = (
-    'virtual assistant', 'inteligencia artificial', 'inteligência artificial',
+    'virtual assistant', 'assistant vocal automatisé', 'assistante vocale automatisée',
+    'inteligencia artificial', 'inteligência artificial',
     'intelligence artificielle', 'intelligenza artificiale', 'künstliche intelligenz',
     'kunstmatige intelligentie', 'sztuczna inteligencja', 'искусственный интеллект',
     '人工智能', '人工知能', '인공지능',
@@ -688,6 +722,9 @@ def states_ai(text):
     A mention of AI as a topic ("Robin is building an AI app") does not count.
     """
     folded, _ = _words(text)
+    # French self-identification for a call, not a reference to automation as a topic.
+    if re.search(r'\bcet appel(?: de [^.!?\n]{1,120})? est automatisé\b', folded) or re.search(r'\bvous êtes avec [^.!?\n]{1,120}, au standard automatisé\b', folded):
+        return True
     for phrase in AI_PHRASES:
         folded = folded.replace(phrase, ' ai assistant ' if 'assistant' in phrase else ' ai ')
     words = _words(folded)[1]
