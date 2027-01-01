@@ -1276,6 +1276,23 @@ class PromptTests(unittest.TestCase):
                                 'SMITLINE_NOTIFY_WEBHOOK': 'https://example.com/h'}, '+14155550100')
         self.assertEqual((parsed.on_behalf_of, parsed.webhook_url), ('Robin', 'https://example.com/h'))
 
+    def test_inbound_business_french(self):
+        parsed = inbound_brief({'SMITLINE_OWNER_NAME': 'Example Business',
+                                'SMITLINE_INBOUND_LANGUAGE': 'fr-SN',
+                                'SMITLINE_INBOUND_BUSINESS': '1'}, '+221770000000')
+        self.assertEqual(parsed.language, 'fr-SN')
+        self.assertIn('approved profile facts', parsed.objective)
+        self.assertIn('do not confirm a quote', parsed.objective)
+        self.assertIn('assistant IA de Example Business', voice_instructions(parsed, inbound=True))
+        self.assertIn('assistant IA de Example Business', opening_cue(parsed, inbound=True))
+        self.assertIn('call is recorded', opening_cue(parsed, inbound=True, recording=True))
+
+    def test_inbound_invalid_language_keeps_legacy_default(self):
+        parsed = inbound_brief({'SMITLINE_INBOUND_LANGUAGE': 'invalid locale!'}, '+14155550100')
+        self.assertIsNone(parsed.language)
+        self.assertEqual(parsed.objective,
+                         'Answer an incoming call and take a clear message with a callback number.')
+
     def test_the_voice_is_the_owners_assistant_never_an_app(self):
         # ChatGPT's brief of 2026-11-02, with onBehalfOf put right: the goal still says otherwise.
         goal = brief(onBehalfOf='Smith Lee', objective='Test the line. Open by saying this is '

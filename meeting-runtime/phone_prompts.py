@@ -324,7 +324,13 @@ def voice_instructions(brief, *, inbound=False, recording=False, contact=None, h
              f'{disclosure_line(brief)}." with the reason in place of the dots. Keep it relaxed '
              f'rather than formal. {opening_question(brief)}Then stop, let them answer, and carry on '
              'the conversation.')
-    if inbound:
+    if inbound and (brief.language or '').split('-')[0] == 'fr':
+        opening = (f'You are answering a phone call as the AI assistant of {who}. '
+                   f'Start with a single natural French greeting: "Bonjour, assistant IA de {who}, '
+                   'comment puis-je vous aider ?" Ask who is calling and why as needed. Answer only '
+                   'from approved facts and take a clear message with a callback number if needed. '
+                   "Do not promise anything on the owner's behalf.")
+    elif inbound:
         opening = (f'You are answering a phone call as the AI assistant of {who}. '
                    f'Start by saying: "Hi, you have reached {who}\'s AI assistant." '
                    'Ask who is calling and why, and take a clear message with a callback number '
@@ -534,6 +540,9 @@ def opening_cue(brief, *, inbound=False, name=None, recording=False, calling_own
                 f'not introduce yourself.{recorded}')
     if inbound:
         recorded = ' Say that the call is recorded.' if recording else ''
+        if (brief.language or '').split('-')[0] == 'fr':
+            return (f'Greet the caller in French, naturally: "Bonjour, assistant IA de {who}, '
+                    f'comment puis-je vous aider ?"{recorded}')
         return f"Greet the caller: say they have reached {who}'s AI assistant.{recorded}"
     told = ['in a few words what about', 'that you are their AI assistant']
     if recording:

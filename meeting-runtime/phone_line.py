@@ -16,7 +16,7 @@ import logging
 import secrets
 import time
 
-from call_brief import CallBrief, default_voice, normalize_phone, validate_webhook_url
+from call_brief import CallBrief, LANGUAGE, default_voice, normalize_phone, validate_webhook_url
 from barge_in import SpeechDetector, frame_level_db
 from call_costs import provider_price_from
 from meeting_lifecycle import (
@@ -2602,6 +2602,19 @@ def inbound_brief(environ, caller):
         'onBehalfOf': environ.get('SMITLINE_OWNER_NAME') or 'the owner',
         'objective': 'Answer an incoming call and take a clear message with a callback number.',
     }
+    language = environ.get('SMITLINE_INBOUND_LANGUAGE', '').strip()
+    if language:
+        if LANGUAGE.fullmatch(language):
+            payload['language'] = language
+        else:
+            log.warning('Ignoring invalid SMITLINE_INBOUND_LANGUAGE')
+    if environ.get('SMITLINE_INBOUND_BUSINESS') == '1':
+        payload['objective'] = (
+            'Answer general questions about the business using only approved profile facts. '
+            'For project inquiries, collect the requested service, project location, approximate '
+            'scope, preferred timing, and a callback number when relevant. Take a clear message '
+            'for the owner; do not confirm a quote, price, availability, contract, or appointment.')
+        payload['tone'] = 'Friendly, concise, professional; ask one question at a time.'
     if context:
         payload['context'] = context
     if notify:
