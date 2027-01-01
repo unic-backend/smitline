@@ -314,7 +314,7 @@ def back_from_hold(brief, seconds):
 
 def french_inbound_greeting(who):
     """One natural business greeting, with the assistant identity in the same turn."""
-    return (f"Bonjour, vous êtes avec {who}, son assistant vocal automatisé. "
+    return (f"Bonjour, vous êtes avec {who}, au standard automatisé. "
             "Comment puis-je vous aider ?")
 
 
@@ -354,7 +354,7 @@ def voice_instructions(brief, *, inbound=False, recording=False, contact=None, h
         opening = f"You are {who}'s AI assistant, making a phone call for them. {steps}"
     opening += ' ' + identity_rule(who)
     if (brief.language or '').split('-')[0] == 'fr' and not calling_owner:
-        opening += (' In French, use the single short identification “assistant vocal automatisé” '
+        opening += (' In French, use the single short identification shown in the greeting (standard automatisé or cet appel est automatisé) '
                     'in the opening, not a separate announcement or repeated introduction. '
                     'Once the person has heard it, do not repeat it unless asked about your identity '
                     'or a new person takes the call. If asked whether you are AI, answer truthfully.')
@@ -588,7 +588,7 @@ def ai_reminder(brief):
     who = brief.on_behalf_of
     if (brief.language or '').split('-')[0] == 'fr':
         return (f'If the caller interrupted the identification, say once in French: '
-                f'« Je suis l’assistant vocal automatisé de {who}. » Then answer their question.')
+                f'« Cet appel de {who} est automatisé. » Then answer their question.')
     return (f"They have not heard yet that you are {who}'s AI assistant. Say so in passing at the start "
             f'of what you say next, for example: "I\'m {who}\'s AI assistant." Then answer them. Do not '
             'mention this note.')
@@ -599,7 +599,7 @@ def disclosure_reminder(brief):
     who = brief.on_behalf_of
     if (brief.language or '').split('-')[0] == 'fr':
         return (f'If the identification has not been heard, say once: '
-                f'« Je suis l’assistant vocal automatisé de {who}. » Then say goodbye.')
+                f'« Cet appel de {who} est automatisé. » Then say goodbye.')
     return (f"Before the call ends: you have not yet told them that you are {who}'s AI assistant. "
             'Say it now in one short, natural sentence, for example: '
             f'"Oh, and just so you know, I\'m {who}\'s AI assistant." Then say goodbye.')
@@ -661,7 +661,7 @@ def voicemail_disclosure(brief):
     """Sent at a voicemail whose message has not said it is an AI, before the call hangs up."""
     who = brief.on_behalf_of
     if (brief.language or '').split('-')[0] == 'fr':
-        return f'Identify yourself once: « Je suis l’assistant vocal automatisé de {who}. »'
+        return f'Identify yourself once: « Cet appel de {who} est automatisé. »'
     return (f"Your voicemail message has not said that you are {who}'s AI assistant. Say only "
             f'that now, in one short sentence, for example: "This is {who}\'s AI assistant."')
 
@@ -671,7 +671,7 @@ def goodbye_cue(brief, text, *, disclosed):
     if disclosed:
         return text
     if (brief.language or '').split('-')[0] == 'fr':
-        return f'{text} Identify yourself once before the goodbye: « Je suis l’assistant vocal automatisé de {brief.on_behalf_of}. »'
+        return f'{text} Identify yourself once before the goodbye: « Cet appel de {brief.on_behalf_of} est automatisé. »'
     return f"{text} Before you say goodbye, tell them that you are {brief.on_behalf_of}'s AI assistant."
 
 
@@ -718,6 +718,9 @@ def states_ai(text):
     A mention of AI as a topic ("Robin is building an AI app") does not count.
     """
     folded, _ = _words(text)
+    # French self-identification for a call, not a reference to automation as a topic.
+    if re.search(r'\bcet appel(?: de [^.!?\n]{1,120})? est automatisé\b', folded) or re.search(r'\bvous êtes avec [^.!?\n]{1,120}, au standard automatisé\b', folded):
+        return True
     for phrase in AI_PHRASES:
         folded = folded.replace(phrase, ' ai assistant ' if 'assistant' in phrase else ' ai ')
     words = _words(folded)[1]

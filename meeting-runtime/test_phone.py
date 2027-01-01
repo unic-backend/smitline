@@ -1285,7 +1285,7 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(parsed.language, 'fr-SN')
         self.assertIn('approved profile facts', parsed.objective)
         self.assertIn('do not confirm a quote', parsed.objective)
-        greeting = "Bonjour, vous êtes avec Example Business, son assistant vocal automatisé. Comment puis-je vous aider ?"
+        greeting = "Bonjour, vous êtes avec Example Business, au standard automatisé. Comment puis-je vous aider ?"
         self.assertIn(greeting, voice_instructions(parsed, inbound=True))
         self.assertIn(greeting, opening_cue(parsed, inbound=True))
         self.assertTrue(discloses(greeting, 'Example Business'))
@@ -1296,9 +1296,9 @@ class PromptTests(unittest.TestCase):
         for instructions in (voice_instructions(parsed), opening_cue(parsed)):
             self.assertIn("Bonjour, comment allez-vous ? J'espère que vous allez bien.", instructions)
             self.assertIn('Je vous appelle de la part de Example Business', instructions)
-            self.assertIn('Je suis son assistant vocal automatisé', instructions)
+            self.assertIn('Cet appel est automatisé', instructions)
         self.assertTrue(discloses("Bonjour, comment allez-vous ? Je vous appelle de la part de "
-                                  "Example Business au sujet de votre projet. Je suis son assistant vocal automatisé.",
+                                  "Example Business au sujet de votre projet. Cet appel est automatisé.",
                                   'Example Business'))
         self.assertIn('that the call is recorded', opening_cue(parsed, recording=True))
 

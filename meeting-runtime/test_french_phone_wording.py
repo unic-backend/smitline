@@ -10,22 +10,24 @@ class FrenchPhoneWordingTests(unittest.TestCase):
                                objective='Confirmer une visite', language='fr-SN')
 
     def test_inbound_opening(self):
-        greeting = 'Bonjour, vous êtes avec UniC Plaquiste, son assistant vocal automatisé. Comment puis-je vous aider ?'
+        greeting = 'Bonjour, vous êtes avec UniC Plaquiste, au standard automatisé. Comment puis-je vous aider ?'
         for text in (opening_cue(self.brief, inbound=True), voice_instructions(self.brief, inbound=True)):
             self.assertIn(greeting, text)
+            self.assertNotIn('assistant vocal', text)
             self.assertNotIn('assistant IA', text)
         self.assertTrue(discloses(greeting, 'UniC Plaquiste'))
 
     def test_outbound_identification(self):
-        self.assertEqual(disclosure_line(self.brief), 'Je suis son assistant vocal automatisé')
-        self.assertTrue(discloses('UniC Plaquiste. Je suis son assistant vocal automatisé.', 'UniC Plaquiste'))
+        self.assertEqual(disclosure_line(self.brief), 'Cet appel est automatisé')
+        self.assertTrue(discloses('UniC Plaquiste. Cet appel est automatisé.', 'UniC Plaquiste'))
         self.assertFalse(discloses('Bonjour, vous êtes avec UniC Plaquiste.', 'UniC Plaquiste'))
+        self.assertFalse(discloses('UniC Plaquiste utilise un standard automatisé.', 'UniC Plaquiste'))
         self.assertIn('do not repeat it unless asked', voice_instructions(self.brief))
 
     def test_reminders_and_goodbye(self):
         for text in (ai_reminder(self.brief), disclosure_reminder(self.brief),
                      voicemail_disclosure(self.brief), goodbye_cue(self.brief, 'Au revoir.', disclosed=False)):
-            self.assertIn('assistant vocal automatisé', text)
+            self.assertIn('est automatisé', text)
             self.assertNotIn('assistant IA', text)
         self.assertEqual(goodbye_cue(self.brief, 'Au revoir.', disclosed=True), 'Au revoir.')
 
