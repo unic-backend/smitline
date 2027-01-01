@@ -1,6 +1,6 @@
 """The only public routes: Twilio (or SignalWire) call status, voicemail detection, recordings,
 media, inbound calls, and the owner's phone when a call rings it (phone_owner.py), plus OpenAI's
-signed webhook for calls handed to it over SIP.
+signed webhook for calls handed to it over SIP. The opt-in mobile routes use a separate owner token.
 
 Runs as its own listener on loopback (default 127.0.0.1:8766) so a tunnel or
 proxy can expose it without exposing the daemon API. Every HTTP callback must
@@ -226,4 +226,6 @@ def create_gateway_app(line, service, *, current_url, owner=LOCAL_OWNER):
     app.router.add_post('/twilio/inbound', inbound)
     app.router.add_post('/openai/webhook', openai_webhook)
     app.router.add_get('/healthz', healthz)
+    from mobile_gateway import register_mobile
+    register_mobile(app, service, getattr(line, 'environ', lambda: {}))
     return app

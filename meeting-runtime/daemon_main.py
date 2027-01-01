@@ -138,16 +138,25 @@ def attach_phone_gateway(app, service):
     gateway = create_gateway_app(service.phone_line, service,
                                  current_url=service.public_url.current)
     runner = web.AppRunner(gateway)
+    # Keep the daemon API private. Only the signed provider/mobile gateway may be bound externally.
+    gateway_host = service.phone_line.environ().get('SMITLINE_GATEWAY_HOST', '127.0.0.1')
+    if gateway_host not in ('127.0.0.1', '0.0.0.0'):
+        raise ValueError('SMITLINE_GATEWAY_HOST must be 127.0.0.1 or 0.0.0.0')
+    if gateway_host == '0.0.0.0':
+        from urllib.parse import urlsplit
+        external = urlsplit(service.phone_line.environ().get('SMITLINE_PUBLIC_URL', ''))
+        if external.scheme != 'https' or not external.hostname or external.username or external.password:
+            raise ValueError('External phone gateway requires a trusted HTTPS SMITLINE_PUBLIC_URL')
 
     async def start_gateway(_app):
         service.reconcile()
         await runner.setup()
         try:
-            await web.TCPSite(runner, '127.0.0.1', service.gateway_port).start()
+            await web.TCPSite(runner, gateway_host, service.gateway_port).start()
         except OSError as error:
             # Meetings must keep working even if the phone gateway's port is taken.
             service.phone_line.gateway_ready = False
-            print(f'phone gateway could not listen on 127.0.0.1:{service.gateway_port} '
+            print(f'phone gateway could not listen on {gateway_host}:{service.gateway_port} '
                   f'({error.strerror}); phone calls are disabled', flush=True)
             return
         if service.phone_line.environ().get('SMITLINE_ACCEPT_INBOUND') == '1':

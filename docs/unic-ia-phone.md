@@ -29,7 +29,7 @@ Pour une demande d'appel à un client ou fournisseur, préciser `language: fr` d
 
 La page locale `/calls` contient un formulaire pour démarrer un appel sortant français, avec un numéro international, un objectif, une durée maximale et une confirmation que le destinataire attend l'appel ou y a consenti. Les règles de téléphonie du daemon continuent de s'appliquer. Pendant une conversation, le formulaire de consigne transmet une instruction ou une note de contexte et indique si elle est arrivée à la voix. Le bouton de transfert existant permet de faire sonner le téléphone du propriétaire, puis de parler directement.
 
-La console demeure accessible uniquement en boucle locale. Ne pas publier ce port sur Internet : une interface distante authentifiée, avec contrôle d'accès et HTTPS, est encore nécessaire pour un accès depuis Android hors du serveur.
+La console originale demeure accessible uniquement en boucle locale. L'interface mobile distincte \`/mobile/\` ne publie que les commandes téléphoniques sélectionnées, protégées par une clé propriétaire aléatoire, une origine HTTPS exacte et sans stockage navigateur de la clé. Le daemon et ses API restent en boucle locale. Par défaut, l'interface distante est désactivée. Derrière un proxy HTTPS de confiance, configurer \`SMITLINE_GATEWAY_HOST=0.0.0.0\`, \`SMITLINE_PUBLIC_URL\`, \`SMITLINE_MOBILE_ORIGIN\` (origine sans chemin) et générer \`SMITLINE_MOBILE_TOKEN\` avec \`python -c 'import secrets; print(secrets.token_urlsafe(32))'\`. Ne publier que le port de la passerelle (8766 par défaut), jamais 8765 ou 8095.
 
 ## Avant une mise en service
 
@@ -40,3 +40,9 @@ La console demeure accessible uniquement en boucle locale. Ne pas publier ce por
 - Valider le coût et les règles de l'opérateur avant tout renvoi ou activation réelle.
 
 Le projet n'est pas encore déployé et aucun appel réel n'est lancé par cette modification.
+
+## Fournisseur et fiche d'entreprise
+
+Twilio et SignalWire restent supportés en mode relay. Choisir un compte et configurer ses identifiants dans les variables d'environnement privées. Commencer avec les destinations autorisées `SMITLINE_ALLOWED_CALLING_CODES=221`, la réception désactivée et le numéro du propriétaire configuré pour les transferts. Un numéro local +221 n'est pas actuellement confirmé chez ces fournisseurs ; vérifier les permissions géographiques, le numéro acheté, l'identifiant sortant autorisé et les tarifs avant activation. La carte mobile affiche uniquement si les champs présents sont configurés, pas leur contenu ni une preuve de connexion.
+
+La fiche publique est lue depuis l'endpoint prévu `https://app.unicplaquiste.com/api/public/phone-profile` (à publier dans UniC IA). L'aperçu doit être confirmé avant synchronisation ; seul le bloc des informations publiques est remplacé, sans accès aux devis, factures, clients ou secrets. Aucun appel réel ni achat de numéro n'est effectué par ce code.
