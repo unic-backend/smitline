@@ -1283,7 +1283,7 @@ class PromptTests(unittest.TestCase):
         self.assertEqual(parsed.language, 'fr-SN')
         self.assertIn('approved profile facts', parsed.objective)
         self.assertIn('do not confirm a quote', parsed.objective)
-        greeting = "Bonjour, vous êtes bien avec Example Business. Je suis l'assistant IA, comment puis-je vous aider ?"
+        greeting = "Bonjour, vous êtes avec Example Business, comment puis-je vous aider ? Je suis son assistant IA."
         self.assertIn(greeting, voice_instructions(parsed, inbound=True))
         self.assertIn(greeting, opening_cue(parsed, inbound=True))
         self.assertTrue(discloses(greeting, 'Example Business'))

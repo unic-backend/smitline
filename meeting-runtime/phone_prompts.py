@@ -314,7 +314,8 @@ def back_from_hold(brief, seconds):
 
 def french_inbound_greeting(who):
     """One natural business greeting, with the assistant identity in the same turn."""
-    return f"Bonjour, vous êtes bien avec {who}. Je suis l'assistant IA, comment puis-je vous aider ?"
+    return (f"Bonjour, vous êtes avec {who}, comment puis-je vous aider ? "
+            "Je suis son assistant IA.")
 
 
 def voice_instructions(brief, *, inbound=False, recording=False, contact=None, has_notes=False,
